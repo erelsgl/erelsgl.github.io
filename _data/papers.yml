@@ -118,6 +118,16 @@
   content: >
     [AAMAS 2026, pp 1304--1313](https://dl.acm.org/doi/abs/10.65109/CCMB1463). [Best student paper runner-up](https://cyprusconferences.org/aamas2026/awards/). Also [arXiv 2025](https://arxiv.org/abs/2509.08767).
 
+- id: AggregationIFS
+  lang: en
+  title: Individual Fairness in Budget Aggregation
+  authors: Xiaohui Bei and Felix Brandt and Matthias Greger and Jannit Peters and Erel Segal-Halevi and Warut Suksompong
+  date: 2027-01-01
+  topic: budget
+  level: conference+
+  content: > 
+    AAAI 2027 (accepted) and [arXiv 2026](https://arxiv.org/abs/2608.01228).
+
 - id: Aggregation
   lang: en
   title: Optimal Budget Aggregation with Star-Shaped Preferences 
