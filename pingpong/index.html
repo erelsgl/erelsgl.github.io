@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>פינג-פונג חקיקה</title>
+<meta name="description" content="כל רוב משנה את החוק. כמה זמן החוק שלכם ישרוד? משחק של 60 שניות על חקיקה, רוב וחוקה.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://erelsgl.github.io/pingpong">
+<link rel="canonical" href="https://erelsgl.github.io/pingpong">
+<meta property="og:locale" content="he_IL">
+<meta property="og:title" content="פינג-פונג חקיקה">
+<meta property="og:description" content="כל רוב משנה את החוק. כמה זמן החוק שלכם ישרוד?">
+<meta property="og:image" content="https://erelsgl.github.io/pingpong/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+/* VOICE: playful civic arcade, never mocking anyone
+   IDEA: a ping-pong table that is also the Knesset plenum
+   PICTURE: the live table itself, a horseshoe at the net
+   COLOUR and TYPE: deep table green, you = bright cyan, rival = orange-red, yellow = a stable constitution; system Hebrew fonts
+   LAYOUT: one portrait column, HUD on top, table fills the rest */
+:root{color-scheme:light dark;
+  --bg:light-dark(#F6F3EC,#111813);--ink:light-dark(#1B1B1B,#EEE9DE);--soft:light-dark(#5E5A52,#B5AFA3);
+  --card:light-dark(#FFFFFF,#1B2520);--line:light-dark(#DDD6C8,#2F3B34);
+  --me:#22D3EE;--rival:#FF5A1F;--gold:#FACC15;--table:#16301F}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Segoe UI","Noto Sans Hebrew",Arial,sans-serif;overflow-x:clip}
+button,a.btn{font:inherit;min-height:44px;padding:10px 18px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:focus-visible,a:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.screen{max-width:520px;margin:0 auto;padding:16px}
+[hidden]{display:none!important}
+h1{font-size:clamp(32px,9vw,46px);line-height:1.05;margin:8px 0 6px;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;margin:0 0 6px;text-wrap:balance}
+p{margin:0 0 10px}
+.muted{color:var(--soft)}
+.small{font-size:13px}
+/* start */
+#scr-start{display:flex;flex-direction:column;gap:14px;min-height:100dvh}
+.demo{position:relative;height:clamp(220px,42dvh,360px);border-radius:18px;overflow:hidden;background:var(--table)}
+.demo canvas{position:absolute;inset:0;width:100%;height:100%}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.side{min-height:92px;flex-direction:column;align-items:stretch;text-align:start;padding:14px;border-radius:14px}
+.side b{font-size:18px}
+.side span{font-size:13px;color:var(--soft);font-weight:400}
+.side:hover{border-color:var(--me)}
+details.dev{margin-top:auto;font-size:13px;color:var(--soft)}
+details.dev summary{cursor:pointer;min-height:32px}
+details.dev .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+details.dev button{min-height:36px;padding:6px 12px;font-size:13px}
+/* game */
+#scr-game{height:100dvh;display:grid;grid-template-rows:auto 1fr auto;gap:8px;padding:10px 12px}
+.hud{display:grid;gap:6px}
+.hrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px}
+.passed{display:grid;gap:4px}
+.prow{display:flex;align-items:center;gap:8px;height:26px;overflow:hidden}
+.who{flex:none;width:84px;font-size:12.5px;font-weight:700}
+.prow.me .who{color:light-dark(#0E7490,var(--me))}.prow.rival .who{color:light-dark(#C2410C,var(--rival))}
+.chips{display:flex;gap:4px;flex-wrap:nowrap;overflow:hidden}
+.pc{flex:none;font-size:12.5px;font-weight:800;padding:2px 9px;border-radius:10px;color:#0B1A12;border:1.5px solid transparent}
+.me .pc{background:var(--me)}.rival .pc{background:var(--rival)}
+.pc.live{opacity:.4;border-style:dashed;border-color:var(--ink)}
+.pc.new{animation:pcpop .55s ease-out}
+.none{font-size:12.5px;color:var(--soft)}
+@keyframes pcpop{0%{transform:scale(1.7)}60%{transform:scale(.92)}100%{transform:scale(1)}}
+.meters{display:grid;gap:4px}
+.mrow{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:8px}
+.mt{font-size:12.5px;font-weight:700}
+.meter{position:relative;height:20px;border-radius:6px;overflow:hidden;display:flex;background:var(--rival)}
+.meter i{display:block;height:100%;background:var(--me);transition:width .25s}
+.meter.knesset i{transition:width .7s cubic-bezier(.3,1.4,.5,1)}
+.meter.poll::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgb(255 255 255 / .28) 0 4px,transparent 4px 9px)}
+.meter u{position:absolute;top:0;bottom:0;width:2px;background:#0B1A12;z-index:1}
+.meter u.m61{inset-inline-start:calc(61 / 120 * 100%)}
+.meter .n{position:absolute;top:0;line-height:20px;font-size:12.5px;font-weight:800;color:#0B1A12;z-index:2;padding:0 6px}
+.meter .n.me{inset-inline-start:0}.meter .n.rv{inset-inline-end:0}
+.mlab{display:flex;justify-content:space-between;font-size:12.5px;color:var(--soft);min-height:20px}
+.mlab b{color:var(--ink)}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;padding:0 7px;border-radius:9px;color:#fff;margin-inline-start:4px;vertical-align:1px}
+.stage{position:relative;display:grid;place-items:center;overflow:hidden;min-height:0}
+#cv{touch-action:none;border-radius:16px;display:block}
+.ctrls{display:flex;gap:8px;justify-content:center}
+.ctrls button{flex:1;max-width:180px}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:rgb(12 18 14 / .9);backdrop-filter:blur(3px);color:#F3EEE3;text-align:center}
+.overlay[hidden]{display:none}
+.overlay .box{max-width:320px}
+.overlay h2{font-size:30px}
+.overlay ol{text-align:start;padding-inline-start:20px;margin:8px 0 16px}
+.overlay button{background:#F3EEE3;color:#111;border:0;font-weight:700}
+.dbg{position:absolute;top:6px;inset-inline-start:6px;font:11.5px/1.35 ui-monospace,Menlo,monospace;background:rgb(0 0 0 / .6);color:#cfe;padding:6px 8px;border-radius:8px;pointer-events:none;direction:ltr;text-align:left;white-space:pre}
+/* end */
+#scr-end{display:flex;flex-direction:column;gap:14px;padding-bottom:28px}
+.big{font-size:clamp(30px,8vw,42px);line-height:1.08;margin:6px 0;text-wrap:balance}
+.bars{display:grid;gap:8px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px}
+.bar{display:grid;gap:3px}
+.bar .n{display:flex;justify-content:space-between;font-size:13px}
+.strip{display:flex;height:16px;border-radius:5px;overflow:hidden;background:var(--line)}
+.strip i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--soft)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;background:var(--c);vertical-align:-1px}
+.cta{background:var(--gold);color:#1B1B1B;border-radius:16px;padding:18px}
+.cta h2{font-size:24px}
+.cta .lines{font-size:17px;line-height:1.6;margin-bottom:14px}
+.cta a{background:#1B1B1B;color:#fff;border:0;font-weight:700;width:100%}
+.again{display:flex;gap:8px}.again button{flex:1}
+pre{overflow-x:auto;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:13px;direction:ltr;text-align:left}
+.links{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center}
+.link{background:none;border:0;min-height:40px;padding:4px 2px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:15px}
+.best{font-size:14px;color:var(--soft);text-align:center;margin:0}
+.ctrls .icon{flex:0 0 52px;max-width:52px;padding:0;border-color:var(--soft)}
+#btn-pause{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:800}
+#btn-quit{background:var(--gold);color:#1B1B1B;border-color:var(--gold);font-weight:800}
+.icon svg{width:22px;height:22px}
+/* election card */
+.ov-meter{width:min(280px,80vw);margin:6px auto 4px}
+.ov-blocs{display:flex;justify-content:space-between;font-size:13px;width:min(280px,80vw);margin:0 auto 10px;opacity:.85}
+.flip{display:inline-block;background:var(--gold);color:#111;font-weight:900;border-radius:8px;padding:0 8px;margin-bottom:6px}
+/* end */
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tile{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px}
+.tile b{display:block;font-size:24px;line-height:1.15;font-weight:800}
+.tile span{display:block;font-size:13px;color:var(--soft);line-height:1.35}
+.strip{position:relative}
+.strip s{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);text-decoration:none}
+.newbest{display:inline-block;background:var(--ink);color:var(--bg);font-weight:800;border-radius:8px;padding:1px 8px;font-size:13px}
+.share{display:grid;gap:8px}
+.share .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.share .row a,.share .row button{padding:8px 4px;font-size:14px;font-weight:700}
+.share input{width:100%;font:inherit;font-size:14px;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);direction:rtl}
+.foot{font-size:13px;color:var(--soft);text-align:center}
+/* info sheet */
+.sheet{position:fixed;inset:0;z-index:50;background:rgb(0 0 0 / .55);display:grid;place-items:end center}
+.panel{background:var(--bg);color:var(--ink);width:min(560px,100%);max-height:88dvh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px 26px;box-shadow:0 -10px 40px rgb(0 0 0 / .3)}
+@media(min-width:700px){.sheet{place-items:center}.panel{border-radius:20px}}
+.panel header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.panel header h2{margin:0}
+.panel .x{min-height:40px;padding:6px 14px}
+.law-i{border-top:1.5px solid var(--line);padding:12px 0}
+.law-i h3{margin:0 0 4px;font-size:18px}
+.vers{display:grid;gap:4px;margin:8px 0}
+.vers div{border-radius:10px;padding:6px 10px;font-size:14px;color:#0B1A12;font-weight:600}
+.vers .a{background:color-mix(in srgb,var(--me) 55%,white)}.vers .b{background:color-mix(in srgb,var(--rival) 45%,white)}
+.panel ol{padding-inline-start:20px}
+.panel a{color:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section id="scr-start" class="screen">
+    <div>
+      <p class="small muted">משחק של 60 שניות</p>
+      <h1>פינג-פונג חקיקה</h1>
+      <p>כל רוב משנה את החוק. כמה זמן החוק שלכם ישרוד?</p>
+    </div>
+    <div class="demo" aria-hidden="true"><canvas id="demo"></canvas></div>
+    <h2>באיזה צד תשחקו?</h2>
+    <div class="sides" id="sides"></div>
+    <button id="pick-random">תבחרו בשבילי</button>
+    <p class="best" id="s-best" hidden></p>
+    <nav class="links" aria-label="מידע">
+      <button class="link" data-sheet="how">איך משחקים</button>
+      <button class="link" data-sheet="laws">מה החוקים האלה באמת?</button>
+      <button class="link" data-sheet="about">על המשחק</button>
+    </nav>
+    <details class="dev" id="dev" hidden>
+      <summary>כלי בדיקה</summary>
+      <div class="row">
+        <button id="dev-sim">סימולציה: 1,000 משחקים</button>
+        <button id="dev-debug" aria-pressed="false">מצב דיבאג</button>
+      </div>
+    </details>
+  </section>
+
+  <section id="scr-game" class="screen" hidden>
+    <header class="hud">
+      <div class="hrow"><span id="h-term"></span></div>
+      <div class="passed">
+        <div class="prow me"><span class="who">אתם העברתם</span><span class="chips" id="p-me"></span></div>
+        <div class="prow rival"><span class="who">הם העבירו</span><span class="chips" id="p-rival"></span></div>
+      </div>
+      <div>
+        <div class="meters">
+          <div class="mrow"><span class="mt">בכנסת</span><div class="meter knesset" role="img" id="k-bar"><i id="k-me"></i><u class="m61"></u><b class="n me" id="k-n-me"></b><b class="n rv" id="k-n-rv"></b></div></div>
+          <div class="mrow"><span class="mt">בדעת הקהל</span><div class="meter poll" role="img" id="p-bar"><i id="m-me"></i><u class="m61"></u><b class="n me" id="p-n-me"></b><b class="n rv" id="p-n-rv"></b></div></div>
+        </div>
+        <div class="mlab"><span id="m-l-me"></span><span id="m-l-rival"></span></div>
+      </div>
+    </header>
+    <div class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div class="overlay" id="overlay" hidden><div class="box" id="ov-box"></div></div>
+      <div class="dbg" id="dbg" hidden></div>
+    </div>
+    <footer class="ctrls">
+      <button id="btn-sound" class="icon" aria-pressed="true" aria-label="צליל"></button>
+      <button id="btn-pause">השהיה</button>
+      <button id="btn-quit">נמאס לי</button>
+    </footer>
+  </section>
+
+  <section id="scr-end" class="screen" hidden>
+    <div>
+      <p class="small muted" id="e-kicker"></p>
+      <p class="big" id="e-big"></p>
+      <p id="e-sub"></p>
+      <p id="e-me"></p>
+    </div>
+    <div class="tiles" id="e-tiles"></div>
+    <div class="bars" id="e-bars"></div>
+    <div class="cta">
+      <h2>נמאס לך מפינג-פונג חקיקה?</h2>
+      <p class="lines">שינויי חקיקה תכופים פוגעים ביציבות המשטר.<br>הפתרון הוא חוקה יציבה בהסכמה רחבה.<br>הצטרפו ל"אזרחים כותבים חוקה".</p>
+      <a class="btn" id="e-cta" href="https://huka.co.il/" target="_blank" rel="noopener">להצטרפות לאזרחים כותבים חוקה</a>
+    </div>
+    <div class="share">
+      <h2>שתפו את התוצאה</h2>
+      <div class="row">
+        <a class="btn" id="sh-wa" target="_blank" rel="noopener">וואטסאפ</a>
+        <a class="btn" id="sh-tg" target="_blank" rel="noopener">טלגרם</a>
+        <a class="btn" id="sh-x" target="_blank" rel="noopener">X</a>
+        <button id="sh-copy">העתקה</button>
+      </div>
+      <button id="sh-native" hidden>שיתוף…</button>
+      <input id="sh-text" readonly hidden aria-label="טקסט לשיתוף">
+    </div>
+    <div class="again">
+      <button id="e-replay" class="primary">שחקו שוב</button>
+      <button id="e-switch">החליפו צד</button>
+    </div>
+    <nav class="links" aria-label="מידע">
+      <button class="link" data-sheet="laws">מה החוקים האלה באמת?</button>
+      <button class="link" data-sheet="about">על המשחק</button>
+    </nav>
+  </section>
+
+  <section id="scr-sim" class="screen" hidden>
+    <h2>סימולציית איזון</h2>
+    <p class="muted small">המחשב משחק נגד עצמו באותה רמה בשני הצדדים, בלי ציור. בודקים שאף צד לא מנצח יותר מהשני ושהרוב מתחלף.</p>
+    <pre id="sim-out">מריץ…</pre>
+    <button id="sim-back">חזרה</button>
+  </section>
+</main>
+<div class="sheet" id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title" id="sheet-panel"></div></div>
+<div class="sr" aria-live="polite" id="live"></div>
+
+<script>
+{
+/*CORE-START*/
+const CONFIG = {
+  W: 360, H: 640, dt: 1 / 120,
+  termLen: 20, terms: 3, electionPause: 1.8, servePause: 0.8,
+  ballR: 9, ballSpeed: 260, accel: 1.04, maxSpeed: 560, maxAngle: Math.PI / 3, serveAngle: Math.PI / 7, majBoost: 1.10,
+  padH: 12, padYBottom: 596, padYTop: 44, padW: { maj: 120, min: 46, tie: 75 },
+  playerSpeed: 1800, keySpeed: 520,
+  backlash: 2, revert: 0.075, thermo: 4.5, noise: 1.2, startSpread: 4,
+  aiReact: 0.15, aiSpeed: 340, aiError: 34, aiBandLead: 3, aiBandStep: 0.15,
+  floats: true, floatLife: 1.5
+};
+
+const CONTENT = {
+  blocs: { A: 'גוש נתניהו', B: 'גוש השינוי' },
+  asOf: '3 בדצמבר 2026',
+  laws: [
+    { id: 'ag', name: 'חוק היועמ״ש', tag: 'היועמ״ש', about: 'מסדיר את מעמד חוות הדעת של היועץ המשפטי לממשלה. אושר ביולי 2026 ואמור להיכנס לתוקף בינואר 2027. הוגשו נגדו עתירות לבג״ץ.', src: 'https://www.kipa.co.il/1227908-0', short: { A: 'הממשלה לא כבולה לחוות הדעת', B: 'חוות דעת היועמ״ש מחייבת' } },
+    { id: 'judges', name: 'הוועדה לבחירת שופטים', tag: 'בחירת שופטים', about: 'משנה את הרכב הוועדה שבוחרת את השופטים. התיקון אושר במרץ 2025 וחל מהכנסת ה-26. בג״ץ דן בעתירות נגדו ב-2026.', src: 'https://www.idi.org.il/media/31513/constitutionality-of-amendment-no-4-to-basic-law-the-judiciary-regarding-the-change-in-the-composition-of-the-judicial-selectio.pdf', short: { A: 'נציגי ציבור במקום לשכת עו״ד', B: 'שני נציגי לשכה בוועדה' } },
+    { id: 'reason', name: 'עילת הסבירות', tag: 'הסבירות', about: 'ביולי 2023 הכנסת צמצמה את האפשרות לבטל החלטות ממשלה ושרים בגלל חוסר סבירות. בינואר 2024 בג״ץ ביטל את התיקון, ברוב של 8 מול 7.', src: '', short: { A: 'אין ביקורת סבירות על הממשלה', B: 'בג״ץ מבטל החלטה בלתי סבירה' } },
+    { id: 'ombud', name: 'נציב התלונות על שופטים', tag: 'נציב התלונות', about: 'תיקון מ-2025 שינה את הדרך שבה נבחר נציב תלונות הציבור על שופטים.', src: 'https://fs.knesset.gov.il/25/law/25_lsr_5865211.pdf', check: true, short: { A: 'שר המשפטים בראש ועדת הבחירה', B: 'בחירה בהסכמת נשיא העליון' } },
+    { id: 'incap', name: 'חוק הנבצרות', tag: 'הנבצרות', about: 'תיקון לחוק-יסוד: הממשלה מ-2023, שקובע מתי ראש ממשלה נחשב נבצר ומי מחליט על כך.', src: '', check: true, short: { A: 'רק ממשלה וכנסת קובעות נבצרות', B: 'גם היועמ״ש ובג״ץ מעורבים' } }
+  ],
+  // floating lines after every change (test feature: CONFIG.floats)
+  cheer: ['כל הכבוד, הצלחנו!', 'יש! החוק שלנו עבר!', 'עבר בקריאה שלישית!', 'איזו מכה! החוק אצלנו', 'בום! חוקקנו!', 'מעולה, ממשיכים ככה!', 'יופי! עכשיו רק לשמור עליו', 'ניצחון! החוק בידיים שלנו', 'עוד חוק בכיס!', 'זה היה מושלם!'],
+  cheerMinority: ['גם בלי רוב, הצלחנו!', 'אפילו מהאופוזיציה, עבר!'],
+  alarm: ['אוי, לא! הם ניצחו, חייבים להשיג רוב!', 'לא! החוק התהפך!', 'מהר, להחזיר את החוק!', 'הם חוקקו מחדש. לא מוותרים!', 'אוי ואבוי, החוק הלך', 'הם לקחו לנו את החוק!', 'עוד לא אבוד, מחזירים אותו!', 'אוי, לא! הם העבירו את החוק!'],
+  alarmMinority: ['יש להם רוב! חייבים לנצח בבחירות!', 'בלי רוב אין סיכוי. לנצח בבחירות!']
+};
+
+const other = s => (s === 'A' ? 'B' : 'A');
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function createGame(opt) {
+  const C = Object.assign({}, CONFIG, opt.config || {});
+  const rnd = mulberry32(opt.seed != null ? opt.seed : (Math.random() * 4294967296) >>> 0);
+  const gauss = () => { let u = 0; while (!u) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
+  const bottom = opt.playerSide, top = other(bottom);
+  const pos = { [bottom]: 'bottom', [top]: 'top' };
+  const padY = s => (pos[s] === 'bottom' ? C.padYBottom : C.padYTop);
+  const laws = CONTENT.laws.map(l => {
+    const v = rnd() < 0.5 ? 'A' : 'B';
+    return { id: l.id, name: l.name, tag: l.tag, short: l.short, version: v, changes: 0, owner: null, history: [{ t: 0, side: v }] };
+  });
+
+  const g = {
+    C, pos, padY, t: 0, phase: 'serve', timer: C.servePause, resume: 'play', term: 1,
+    seatsA: 60, majority: null, lastGov: null, switches: 0, elections: [], noiseClock: 0,
+    playerSide: bottom, aiSides: new Set(opt.aiSides || [top]), fast: !!opt.fast,
+    pad: { A: { x: C.W / 2, w: C.padW.tie }, B: { x: C.W / 2, w: C.padW.tie } },
+    ball: { x: C.W / 2, y: C.H / 2, vx: 0, vy: 0, base: C.ballSpeed, last: null },
+    ai: { A: { wait: C.aiReact, locked: false, target: C.W / 2, scale: 1 }, B: { wait: C.aiReact, locked: false, target: C.W / 2, scale: 1 } },
+    laws, queue: [], cur: null, points: { A: 0, B: 0 }, server: rnd() < 0.5 ? 'A' : 'B',
+    hits: 0, rallies: 0, events: [], quitEarly: false
+  };
+
+  function nextLaw() {
+    if (!g.queue.length) {
+      const idx = laws.map((_, i) => i);
+      for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+      if (g.cur && laws[idx[idx.length - 1]] === g.cur) idx.unshift(idx.pop());
+      g.queue = idx;
+    }
+    return laws[g.queue.pop()];
+  }
+
+  function clampPad(p) { p.x = Math.max(p.w / 2, Math.min(C.W - p.w / 2, p.x)); }
+  function movePad(side, target, maxV, dt) {
+    const p = g.pad[side], d = target - p.x, m = maxV * dt;
+    p.x += Math.abs(d) <= m ? d : Math.sign(d) * m;
+    clampPad(p);
+  }
+
+  function parkBall() {
+    const s = g.server, b = g.ball;
+    b.x = g.pad[s].x;
+    b.y = padY(s) + (pos[s] === 'bottom' ? -1 : 1) * (C.padH / 2 + C.ballR + 1);
+  }
+
+  function startServe() {
+    g.phase = 'serve'; g.timer = C.servePause;
+    g.server = g.majority || g.server;
+    g.cur = nextLaw();
+    g.ball.vx = g.ball.vy = 0; g.ball.base = C.ballSpeed;
+    parkBall();
+    g.events.push({ type: 'serve', side: g.server, law: g.cur });
+  }
+
+  function legislate(side) {
+    const l = g.cur;
+    if (l.version === side) return;
+    l.version = side; l.changes++;
+    l.history.push({ t: g.t, side });
+    g.seatsA += side === 'A' ? -C.backlash : C.backlash;
+    g.events.push({ type: 'change', side, law: l });
+  }
+
+  function shoot(side, angle) {
+    const b = g.ball, spd = b.base * (side === g.majority ? C.majBoost : 1), dir = pos[side] === 'bottom' ? -1 : 1;
+    b.vx = spd * Math.sin(angle); b.vy = dir * spd * Math.cos(angle); b.last = side;
+    legislate(side);
+  }
+
+  function launch() {
+    g.phase = 'play'; g.rallies++;
+    shoot(g.server, (rnd() * 2 - 1) * C.serveAngle);
+  }
+
+  function hit(side) {
+    const b = g.ball, p = g.pad[side];
+    const off = Math.max(-1, Math.min(1, (b.x - p.x) / (p.w / 2 + C.ballR)));
+    b.base = Math.min(C.maxSpeed, b.base * C.accel);
+    g.hits++;
+    shoot(side, off * C.maxAngle);
+    g.events.push({ type: 'hit', side });
+  }
+
+  function miss(side) {
+    const w = other(side);
+    g.points[w]++;
+    g.cur.owner = w;
+    g.events.push({ type: 'point', winner: w, law: g.cur });
+    g.server = side;
+    startServe();
+  }
+
+  function physics(dt) {
+    const b = g.ball, y0 = b.y, r = C.ballR;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx); }
+    else if (b.x > C.W - r) { b.x = C.W - r; b.vx = -Math.abs(b.vx); }
+    for (const side of ['A', 'B']) {
+      const p = g.pad[side], py = padY(side);
+      if (pos[side] === 'bottom' && b.vy > 0) {
+        const face = py - C.padH / 2 - r;
+        if (y0 <= face && b.y >= face) {
+          const k = (face - y0) / (b.y - y0), x = b.x - b.vx * dt * (1 - k);
+          if (Math.abs(x - p.x) <= p.w / 2 + r) { b.y = face; b.x = x; hit(side); return; }
+        }
+        if (b.y - r > C.H) { miss(side); return; }
+      }
+      if (pos[side] === 'top' && b.vy < 0) {
+        const face = py + C.padH / 2 + r;
+        if (y0 >= face && b.y <= face) {
+          const k = (y0 - face) / (y0 - b.y), x = b.x - b.vx * dt * (1 - k);
+          if (Math.abs(x - p.x) <= p.w / 2 + r) { b.y = face; b.x = x; hit(side); return; }
+        }
+        if (b.y + r < 0) { miss(side); return; }
+      }
+    }
+  }
+
+  function predictX(side) {
+    const b = g.ball, r = C.ballR;
+    const edge = pos[side] === 'bottom' ? padY(side) - C.padH / 2 - r : padY(side) + C.padH / 2 + r;
+    const tt = (edge - b.y) / b.vy;
+    if (!(tt > 0)) return b.x;
+    const lo = r, span = C.W - 2 * r;
+    let u = (b.x + b.vx * tt - lo) % (2 * span);
+    if (u < 0) u += 2 * span;
+    return lo + (u <= span ? u : 2 * span - u);
+  }
+
+  function aiControl(side, dt) {
+    const a = g.ai[side], p = g.pad[side], b = g.ball;
+    const coming = g.phase === 'play' && (pos[side] === 'bottom' ? b.vy > 0 : b.vy < 0);
+    if (!coming) {
+      a.locked = false; a.wait = C.aiReact;
+      if (!(g.phase === 'serve' && g.server === side)) movePad(side, C.W / 2, C.aiSpeed * 0.5, dt);
+      return;
+    }
+    if (!a.locked) {
+      a.wait -= dt;
+      if (a.wait > 0) return;
+      const lead = g.points[side] - g.points[other(side)];
+      a.scale = lead <= -C.aiBandLead ? 1 - C.aiBandStep : lead >= C.aiBandLead ? 1 + C.aiBandStep : 1;
+      a.target = predictX(side) + gauss() * C.aiError * a.scale;
+      a.locked = true;
+    }
+    movePad(side, a.target, C.aiSpeed, dt);
+  }
+
+  function opinion(dt) {
+    const shareA = laws.filter(l => l.version === 'A').length / laws.length;
+    g.seatsA += (C.revert * (60 - g.seatsA) - C.thermo * (shareA - 0.5)) * dt;
+    g.noiseClock += dt;
+    if (g.noiseClock >= 1) { g.noiseClock -= 1; g.seatsA += (rnd() * 2 - 1) * C.noise; }
+    g.seatsA = Math.max(0, Math.min(120, g.seatsA));
+  }
+
+  function election() {
+    const s = Math.round(g.seatsA), maj = s >= 61 ? 'A' : s <= 59 ? 'B' : null;
+    if (maj && g.lastGov && maj !== g.lastGov) g.switches++;
+    if (maj) g.lastGov = maj;
+    g.majority = maj;
+    for (const k of ['A', 'B']) { g.pad[k].w = maj === k ? C.padW.maj : maj ? C.padW.min : C.padW.tie; clampPad(g.pad[k]); }
+    g.elections.push({ t: g.t, seatsA: s, majority: maj });
+    g.events.push({ type: 'election', seatsA: s, majority: maj });
+  }
+
+  g.step = function (dt, input) {
+    if (g.phase === 'over') return;
+    if (g.phase === 'election') {
+      g.timer -= dt;
+      if (g.timer <= 0) g.phase = g.resume;
+      return;
+    }
+    g.t += dt;
+    opinion(dt);
+    if (g.t >= g.term * C.termLen) {
+      if (g.term >= C.terms) { g.phase = 'over'; return; }
+      election(); g.term++;
+      if (!g.fast) { g.resume = g.phase; g.phase = 'election'; g.timer = C.electionPause; return; }
+    }
+    for (const s of ['A', 'B']) {
+      if (g.aiSides.has(s)) aiControl(s, dt);
+      else if (input) {
+        if (input.pointerX != null) movePad(s, input.pointerX, C.playerSpeed, dt);
+        else if (input.keyDir) movePad(s, g.pad[s].x + input.keyDir * 1000, C.keySpeed, dt);
+      }
+    }
+    if (g.phase === 'serve') {
+      parkBall();
+      g.timer -= dt;
+      if (g.timer <= 0) launch();
+    } else physics(dt);
+  };
+
+  g.quit = function () { g.quitEarly = true; g.phase = 'over'; };
+
+  // opening "election": a near-even public, so term 1 already has a government (or a 60:60 tie)
+  g.seatsA = 60 + (rnd() * 2 - 1) * C.startSpread;
+  election();
+  g.events.length = 0;
+  startServe();
+  return g;
+}
+
+function computeStats(g) {
+  const T = Math.max(g.t, 0.001), me = g.playerSide;
+  let total = 0, mine = 0, longest = { d: 0, law: '' };
+  const segs = [];
+  const rows = g.laws.map(l => {
+    total += l.changes;
+    const s = l.history.map((h, i) => {
+      const end = i + 1 < l.history.length ? l.history[i + 1].t : T, d = end - h.t;
+      segs.push(d);
+      if (h.side === me) mine += d;
+      if (d > longest.d) longest = { d, law: l.name };
+      return { side: h.side, start: h.t, d };
+    });
+    return { name: l.name, changes: l.changes, owner: l.owner, segs: s };
+  });
+  const passed = { A: rows.filter(r => r.owner === 'A').map(r => r.name), B: rows.filter(r => r.owner === 'B').map(r => r.name) };
+  const most = rows.reduce((a, b) => (b.changes > a.changes ? b : a));
+  return {
+    T, total, most, rows, longest, passed,
+    avgLife: segs.reduce((a, b) => a + b, 0) / segs.length,
+    myShare: mine / (T * g.laws.length),
+    switches: g.switches, points: g.points, elections: g.elections,
+    rallyHits: g.rallies ? g.hits / g.rallies : 0
+  };
+}
+
+function simulate(n, seed0) {
+  const acc = { n: 0, ptsA: 0, ptsB: 0, winA: 0, winB: 0, draw: 0, total: 0, most: 0, life: 0, shareA: 0, shareAWins: 0, rally: 0, sw: [0, 0, 0], gov: { A: 0, B: 0, tie: 0 } };
+  for (let i = 0; i < n; i++) {
+    const g = createGame({ playerSide: 'A', aiSides: ['A', 'B'], seed: (seed0 + i * 7919) >>> 0, fast: true });
+    while (g.phase !== 'over') g.step(CONFIG.dt, null);
+    const s = computeStats(g);
+    acc.n++; acc.ptsA += s.points.A; acc.ptsB += s.points.B;
+    if (s.points.A > s.points.B) acc.winA++; else if (s.points.B > s.points.A) acc.winB++; else acc.draw++;
+    acc.total += s.total; acc.most += s.most.changes; acc.life += s.avgLife; acc.shareA += s.myShare;
+    if (s.myShare > 0.5) acc.shareAWins++;
+    acc.rally += s.rallyHits; acc.sw[Math.min(2, s.switches)]++;
+    for (const e of s.elections) acc.gov[e.majority || 'tie']++;
+  }
+  return acc;
+}
+
+function simReport(a) {
+  const pct = x => (100 * x / a.n).toFixed(1) + '%', avg = x => (x / a.n).toFixed(2);
+  const el = a.gov.A + a.gov.B + a.gov.tie;
+  return [
+    `games: ${a.n}`,
+    `points        A ${avg(a.ptsA)}  B ${avg(a.ptsB)}`,
+    `game wins     A ${pct(a.winA)}  B ${pct(a.winB)}  draw ${pct(a.draw)}`,
+    `law changes   total ${avg(a.total)} per game, most-changed law ${avg(a.most)}`,
+    `avg version lifetime ${avg(a.life)} s`,
+    `hits per rally ${avg(a.rally)}`,
+    `A's share of law-time ${(100 * a.shareA / a.n).toFixed(1)}%  (A held >50%: ${pct(a.shareAWins)})`,
+    `elections won  A ${(100 * a.gov.A / el).toFixed(1)}%  B ${(100 * a.gov.B / el).toFixed(1)}%  tie ${(100 * a.gov.tie / el).toFixed(1)}%`,
+    `government switches per game  0: ${pct(a.sw[0])}  1: ${pct(a.sw[1])}  2: ${pct(a.sw[2])}`
+  ].join('\n');
+}
+/*CORE-END*/
+
+// ---------- UI ----------
+const $ = s => document.querySelector(s);
+const COL = { me: '#22D3EE', rival: '#FF5A1F', gold: '#FACC15', table: '#16301F' };
+const screens = { start: $('#scr-start'), game: $('#scr-game'), end: $('#scr-end'), sim: $('#scr-sim') };
+function show(k) { for (const [n, el] of Object.entries(screens)) el.hidden = n !== k; window.scrollTo(0, 0); }
+
+const flags = new Set(location.hash.slice(1).split(/[,&]/).filter(Boolean));
+const qs = new URLSearchParams(location.search);
+let debug = flags.has('debug') || qs.get('debug') === '1';
+const simN = parseInt(qs.get('sim'), 10) || (flags.has('sim') ? 1000 : 0);
+
+const fmtSec = s => `${Math.max(0, Math.ceil(s))}`;
+const roleColor = (g, side) => (side === g.playerSide ? COL.me : COL.rival);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// measurement hook: does nothing unless the host page defines window.PPL_TRACK(name)
+const track = name => { try { if (typeof window.PPL_TRACK === 'function') window.PPL_TRACK(name); } catch (_) {} };
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+};
+
+// ----- sound: synthesized with Web Audio, no files -----
+const Sound = (() => {
+  let ac = null, master = null, noiseBuf = null, on = store.get('ppl-sound') !== 'off';
+  function ensure() {
+    if (!on) return null;
+    try {
+      if (!ac) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ac = new AC(); master = ac.createGain(); master.gain.value = 0.45; master.connect(ac.destination);
+      }
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+    } catch (_) { return null; }
+    return ac;
+  }
+  function tone(freq, dur, type, vol, when, slideTo) {
+    const a = ensure(); if (!a) return;
+    const t = a.currentTime + (when || 0), o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.03);
+  }
+  function noise(dur, vol, f0, f1, when) {
+    const a = ensure(); if (!a) return;
+    if (!noiseBuf) { noiseBuf = a.createBuffer(1, Math.floor(a.sampleRate * 0.5), a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const t = a.currentTime + (when || 0), src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = noiseBuf; f.type = 'bandpass'; f.Q.value = 1.1;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(master); src.start(t); src.stop(t + dur + 0.03);
+  }
+  return {
+    get on() { return on; },
+    set(v) { on = v; store.set('ppl-sound', v ? 'on' : 'off'); if (v) ensure(); else if (ac) ac.suspend().catch(() => {}); },
+    unlock() { ensure(); },
+    hit(mine) { tone(mine ? 660 : 500, 0.07, 'sine', 0.32); noise(0.025, 0.12, 3200, 2200); },
+    change(mine) { tone(mine ? 190 : 150, 0.16, 'triangle', 0.42, 0.01, mine ? 130 : 95); noise(0.05, 0.22, 1800, 700, 0.01); },
+    point(good) { noise(0.38, 0.22, good ? 500 : 2600, good ? 2600 : 380); },
+    election() { [523, 659, 784].forEach((f, i) => tone(f, 0.2, 'square', 0.09, i * 0.13)); },
+    flip() { [392, 523, 659, 784].forEach((f, i) => tone(f, 0.16, 'square', 0.09, 0.42 + i * 0.09)); },
+    end() { [784, 659, 523, 659, 784].forEach((f, i) => tone(f, 0.17, 'triangle', 0.2, i * 0.12)); }
+  };
+})();
+const ICON_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+
+// ----- drawing -----
+function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+
+const FONT = '-apple-system,"Segoe UI","Noto Sans Hebrew",Arial,sans-serif';
+function wrap(ctx, text, maxW) {
+  const lines = []; let line = '';
+  for (const w of text.split(' ')) { const t = line ? line + ' ' + w : w; if (line && ctx.measureText(t).width > maxW) { lines.push(line); line = w; } else line = t; }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// the law on the table: name above the net, the version in force below it
+function billboard(ctx, g, view) {
+  const C = g.C, l = g.cur;
+  if (!l) return;
+  const mine = l.version === g.playerSide, col = roleColor(g, l.version);
+  const k = view.pop != null ? Math.min(1, view.pop / 0.28) : 1, pop = 1 + 0.18 * (1 - k) * (1 - k);
+  ctx.save(); ctx.direction = 'rtl'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = `600 13px ${FONT}`;
+  ctx.fillText('על השולחן', C.W / 2, 178);
+  ctx.fillStyle = '#fff'; ctx.font = `800 27px ${FONT}`;
+  wrap(ctx, l.name, 320).forEach((t, i) => ctx.fillText(t, C.W / 2, 210 + i * 30));
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = `700 14px ${FONT}`;
+  ctx.fillText(view.labels ? (mine ? 'בתוקף: הגרסה שלכם' : 'בתוקף: הגרסה שלהם') : `בתוקף: גרסת ${CONTENT.blocs[l.version]}`, C.W / 2, 374);
+  ctx.font = `800 20px ${FONT}`;
+  const vl = wrap(ctx, l.short[l.version], 290);
+  const w = Math.max(...vl.map(t => ctx.measureText(t).width)) + 32, h = 16 + vl.length * 26;
+  ctx.translate(C.W / 2, 384 + h / 2); ctx.scale(pop, pop);
+  ctx.fillStyle = col; roundRect(ctx, -w / 2, -h / 2, w, h, 12); ctx.fill();
+  ctx.fillStyle = '#0B1A12';
+  vl.forEach((t, i) => ctx.fillText(t, 0, -h / 2 + 28 + i * 26));
+  ctx.restore();
+}
+
+// floating cheer / alarm lines
+function drawFloats(ctx, g, view) {
+  if (!view.floats || !view.floats.length) return;
+  const C = g.C;
+  ctx.save(); ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+  for (const f of view.floats) {
+    const k = Math.min(1, f.age / f.life), inK = Math.min(1, f.age / 0.18);
+    const y = f.y0 + f.dir * 46 * (1 - (1 - k) ** 3);
+    const sc = 0.6 + 0.4 * inK + 0.14 * Math.sin(inK * Math.PI);
+    ctx.globalAlpha = k < 0.65 ? 1 : Math.max(0, 1 - (k - 0.65) / 0.35);
+    ctx.font = `900 23px ${FONT}`;
+    const lines = wrap(ctx, f.text, 320);
+    ctx.save(); ctx.translate(C.W / 2, y); ctx.rotate(f.tilt); ctx.scale(sc, sc);
+    lines.forEach((t, i) => {
+      const yy = i * 28 - (lines.length - 1) * 14;
+      ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 6; ctx.strokeText(t, 0, yy);
+      ctx.fillStyle = f.col; ctx.fillText(t, 0, yy);
+    });
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function draw(ctx, g, view) {
+  const C = g.C;
+  ctx.setTransform(view.s * view.dpr, 0, 0, view.s * view.dpr, view.ox * view.dpr, view.oy * view.dpr);
+  ctx.clearRect(-view.ox / view.s, -view.oy / view.s, view.cw / view.s, view.ch / view.s);
+  if (view.shake > 0) ctx.translate((Math.random() * 2 - 1) * view.shake, (Math.random() * 2 - 1) * view.shake);
+  // table
+  ctx.fillStyle = COL.table; roundRect(ctx, 0, 0, C.W, C.H, 14); ctx.fill();
+  const vg = ctx.createRadialGradient(C.W / 2, C.H / 2, 40, C.W / 2, C.H / 2, 400);
+  vg.addColorStop(0, 'rgba(255,255,255,.07)'); vg.addColorStop(1, 'rgba(0,0,0,.28)');
+  ctx.fillStyle = vg; roundRect(ctx, 0, 0, C.W, C.H, 14); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; roundRect(ctx, 5, 5, C.W - 10, C.H - 10, 11); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(C.W / 2, 5); ctx.lineTo(C.W / 2, C.H - 5); ctx.stroke();
+  // net + plenum horseshoe
+  ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(5, C.H / 2); ctx.lineTo(C.W - 5, C.H / 2); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 2;
+  for (const r of [34, 46, 58]) { ctx.beginPath(); ctx.arc(C.W / 2, C.H / 2, r, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke(); }
+  // labels
+  ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.62)';
+  ctx.font = '600 12px -apple-system,"Segoe UI",Arial,sans-serif';
+  const top = other(g.playerSide);
+  ctx.fillText(view.labels ? `${view.labels.top} · ${CONTENT.blocs[top]}` : CONTENT.blocs[top], C.W / 2, 22);
+  ctx.fillText(view.labels ? `${view.labels.bottom} · ${CONTENT.blocs[g.playerSide]}` : CONTENT.blocs[g.playerSide], C.W / 2, C.H - 14);
+  billboard(ctx, g, view);
+  // paddles
+  for (const side of ['A', 'B']) {
+    const p = g.pad[side], y = g.padY(side), col = roleColor(g, side), x0 = p.x - p.w / 2, y0 = y - C.padH / 2;
+    ctx.fillStyle = col; roundRect(ctx, x0, y0, p.w, C.padH, 6); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x0 + 5, y0 + 1.5, p.w - 10, 2);
+    if (g.majority === side) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; roundRect(ctx, x0 - 1, y0 - 1, p.w + 2, C.padH + 2, 7); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(0,0,0,.4)';
+    if (side === g.playerSide) { ctx.fillRect(x0 + 8, y - 1, p.w - 16, 2); }
+    else { for (let x = x0 + 9; x < x0 + p.w - 6; x += 9) { ctx.beginPath(); ctx.arc(x, y, 1.6, 0, Math.PI * 2); ctx.fill(); } }
+    if (g.majority === side) {
+      ctx.fillStyle = '#fff'; ctx.font = `800 13px ${FONT}`;
+      ctx.fillText('רוב', p.x, g.pos[side] === 'bottom' ? y0 - 9 : y0 + C.padH + 18);
+    }
+  }
+  // effects
+  for (const f of view.fx) {
+    const k = f.age / f.life;
+    ctx.strokeStyle = f.col; ctx.globalAlpha = 1 - k; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(f.x, f.y, C.ballR + 4 + k * 26, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // ball (color = whose version is in force)
+  const b = g.ball, col = g.cur ? roleColor(g, g.cur.version) : '#fff';
+  if (view.trail) {
+    view.trail.forEach((p, i) => { ctx.globalAlpha = 0.06 + i * 0.03; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, C.ballR * (0.5 + i * 0.06), 0, Math.PI * 2); ctx.fill(); });
+    ctx.globalAlpha = 1;
+  }
+  ctx.shadowColor = col; ctx.shadowBlur = 16;
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(b.x, b.y, C.ballR, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.2; ctx.stroke();
+  // tiny scroll glyph
+  ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(b.x - 3.5, b.y - 2); ctx.lineTo(b.x + 3.5, b.y - 2); ctx.moveTo(b.x - 3.5, b.y + 1.5); ctx.lineTo(b.x + 2, b.y + 1.5); ctx.stroke();
+  drawFloats(ctx, g, view);
+}
+
+function fitView(canvas, box, W, H) {
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const bw = box.clientWidth, bh = box.clientHeight;
+  const s = Math.min(bw / W, bh / H);
+  const cw = Math.floor(W * s), ch = Math.floor(H * s);
+  canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+  canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+  return { s, dpr, ox: 0, oy: 0, cw, ch };
+}
+
+// ----- start screen + demo -----
+const demoCanvas = $('#demo'), demoCtx = demoCanvas.getContext('2d');
+let demo = null, demoRaf = 0, demoLast = 0, demoView = null, demoSide = Math.random() < 0.5 ? 'A' : 'B';
+// each demo round swaps which bloc sits at the bottom, so neither bloc looks like the default
+const newDemo = () => { demoSide = other(demoSide); return createGame({ playerSide: demoSide, aiSides: ['A', 'B'] }); };
+function demoFit() {
+  const box = demoCanvas.parentElement, dpr = Math.min(3, window.devicePixelRatio || 1);
+  const bw = box.clientWidth, bh = box.clientHeight;
+  demoCanvas.width = Math.round(bw * dpr); demoCanvas.height = Math.round(bh * dpr);
+  // landscape box: rotate-free, just fit the portrait table centred
+  const s = Math.min(bw / CONFIG.W, bh / CONFIG.H) * 0.94;
+  demoView = { s, dpr, ox: (bw - CONFIG.W * s) / 2, oy: (bh - CONFIG.H * s) / 2, cw: bw, ch: bh, fx: [], trail: null };
+}
+function demoLoop(ts) {
+  demoRaf = requestAnimationFrame(demoLoop);
+  const d = Math.min(0.05, (ts - demoLast) / 1000 || 0); demoLast = ts;
+  let n = Math.round(d / CONFIG.dt);
+  while (n-- > 0) demo.step(CONFIG.dt, null);
+  if (demo.phase === 'over' || demo.phase === 'election') demo = newDemo();
+  demoCtx.setTransform(1, 0, 0, 1, 0, 0); demoCtx.clearRect(0, 0, demoCanvas.width, demoCanvas.height);
+  draw(demoCtx, demo, demoView);
+}
+function startDemo() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { demo = newDemo(); demoFit(); draw(demoCtx, demo, demoView); return; }
+  demo = newDemo(); demoFit(); cancelAnimationFrame(demoRaf); demoRaf = requestAnimationFrame(demoLoop);
+}
+function stopDemo() { cancelAnimationFrame(demoRaf); }
+
+function renderSides() {
+  const order = Math.random() < 0.5 ? ['A', 'B'] : ['B', 'A'];
+  $('#sides').innerHTML = order.map(s => `<button class="side" data-side="${s}"><b>${CONTENT.blocs[s]}</b><span>אתם מחוקקים לפי עמדת ${CONTENT.blocs[s]}. המחשב משחק את ${CONTENT.blocs[other(s)]}.</span></button>`).join('');
+}
+$('#sides').addEventListener('click', e => { const b = e.target.closest('[data-side]'); if (b) startGame(b.dataset.side); });
+$('#pick-random').addEventListener('click', () => startGame(Math.random() < 0.5 ? 'A' : 'B'));
+$('#dev-debug').addEventListener('click', e => { debug = !debug; e.currentTarget.setAttribute('aria-pressed', String(debug)); e.currentTarget.textContent = debug ? 'מצב דיבאג: פעיל' : 'מצב דיבאג'; });
+$('#dev-sim').addEventListener('click', () => runSimUI(1000));
+
+// ----- game screen -----
+const cv = $('#cv'), ctx = cv.getContext('2d'), stage = $('#stage'), overlay = $('#overlay'), ovBox = $('#ov-box'), dbg = $('#dbg');
+let game = null, view = null, raf = 0, last = 0, acc = 0, paused = false, introSeen = false, ovMode = null;
+let shake = 0, fx = [], trail = [], floats = [], popAge = 9, lastMsg = {}, newChip = {}, frames = 0, fps = 0, fpsClock = 0, lastSide = 'A';
+const input = { pointerX: null, keyDir: 0 }, keys = { l: false, r: false };
+
+function resize() { if (!game) return; view = fitView(cv, stage, CONFIG.W, CONFIG.H); view.fx = fx; view.trail = trail; view.floats = floats; view.pop = popAge; view.labels = { top: 'המחשב', bottom: 'אתם' }; draw(ctx, game, view); }
+const ro = new ResizeObserver(() => { resize(); if (!screens.start.hidden) demoFit(); });
+ro.observe(document.body); ro.observe(stage);
+
+function startGame(side) {
+  lastSide = side; stopDemo(); Sound.unlock(); track('start'); track('side_' + side);
+  game = createGame({ playerSide: side });
+  fx = []; trail = []; floats = []; popAge = 9; newChip = {}; shake = 0; acc = 0; paused = false; input.pointerX = null;
+  show('game'); resize(); hud(true);
+  if (!introSeen) openOverlay('intro'); else { closeOverlay(); run(); }
+}
+
+function run() { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); }
+
+function frame(ts) {
+  raf = requestAnimationFrame(frame);
+  const d = Math.min(0.1, Math.max(0, (ts - last) / 1000)); last = ts;
+  if (paused) return;
+  acc += d;
+  input.keyDir = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
+  while (acc >= CONFIG.dt) { game.step(CONFIG.dt, input); acc -= CONFIG.dt; }
+  events();
+  if (game.phase === 'play') { trail.push({ x: game.ball.x, y: game.ball.y }); if (trail.length > 6) trail.shift(); } else trail.length = 0;
+  for (const f of fx) f.age += d;
+  for (const f of floats) f.age += d;
+  popAge += d;
+  fx = fx.filter(f => f.age < f.life); floats = floats.filter(f => f.age < f.life);
+  shake = Math.max(0, shake - d * 18);
+  view.fx = fx; view.trail = trail; view.floats = floats; view.pop = popAge; view.shake = shake;
+  draw(ctx, game, view); hud(false);
+  if (game.phase === 'election' && ovMode !== 'election') openOverlay('election');
+  if (game.phase !== 'election' && ovMode === 'election') closeOverlay();
+  frames++; fpsClock += d; if (fpsClock >= 0.5) { fps = frames / fpsClock; frames = 0; fpsClock = 0; }
+  if (debug) debugInfo();
+  if (game.phase === 'over') { cancelAnimationFrame(raf); finish(); }
+}
+
+function pickMsg(key) {
+  const list = CONTENT[key];
+  let i = Math.floor(Math.random() * list.length);
+  if (list.length > 1 && i === lastMsg[key]) i = (i + 1) % list.length;
+  lastMsg[key] = i;
+  return list[i];
+}
+function floatFor(side) {
+  const me = game.playerSide, mine = side === me;
+  let key;
+  if (mine) key = game.majority && game.majority !== me && Math.random() < 0.35 ? 'cheerMinority' : 'cheer';
+  else key = game.majority && game.majority !== me && Math.random() < 0.4 ? 'alarmMinority' : 'alarm';
+  floats = [{ text: pickMsg(key), col: roleColor(game, side), age: 0, life: CONFIG.floatLife,
+    y0: mine ? 530 : 104, dir: mine ? -1 : 1, tilt: (Math.random() * 2 - 1) * 0.05 }];
+}
+function events() {
+  for (const e of game.events) {
+    if (e.type === 'serve') popAge = 0;
+    const mine = e.side === game.playerSide;
+    if (e.type === 'hit') Sound.hit(mine);
+    if (e.type === 'point') { newChip[e.law.id] = performance.now(); Sound.point(e.winner === game.playerSide); }
+    if (e.type === 'change') {
+      popAge = 0;
+      Sound.change(mine);
+      if (!reduced) shake = mine ? 1.5 : 3;
+      fx.push({ x: game.ball.x, y: game.ball.y, age: 0, life: 0.45, col: roleColor(game, e.side) });
+      if (CONFIG.floats) floatFor(e.side);
+      if (navigator.vibrate && e.side === game.playerSide) try { navigator.vibrate(8); } catch (_) {}
+    }
+  }
+  game.events.length = 0;
+}
+
+let hudCache = {};
+function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
+function hud(force) {
+  if (force) hudCache = {};
+  const g = game, C = g.C, me = g.playerSide, rv = other(me);
+  setText('#h-term', `קדנציה ${g.term}/${C.terms} · עוד ${fmtSec(g.term * C.termLen - g.t)} שניות`);
+  const now = performance.now();
+  for (const k in newChip) if (now - newChip[k] > 600) delete newChip[k];
+  for (const [side, id] of [[me, '#p-me'], [rv, '#p-rival']]) {
+    const own = g.laws.filter(l => l.owner === side);
+    const key = own.map(l => l.id + (l === g.cur && g.phase !== 'over' ? '*' : '') + (newChip[l.id] ? '!' : '')).join(',');
+    if (hudCache[id] !== key) {
+      hudCache[id] = key;
+      $(id).innerHTML = own.length
+        ? own.map(l => `<span class="pc${l === g.cur ? ' live' : ''}${newChip[l.id] ? ' new' : ''}" title="${l.name}">${l.tag}</span>`).join('')
+        : '<span class="none">עוד אין</span>';
+    }
+  }
+  // poll = live public opinion; Knesset = seats locked at the last election
+  const seatsMe = me === 'A' ? g.seatsA : 120 - g.seatsA, sMe = Math.round(seatsMe);
+  const last = g.elections[g.elections.length - 1], kMe = me === 'A' ? last.seatsA : 120 - last.seatsA;
+  $('#m-me').style.width = (seatsMe / 120 * 100).toFixed(2) + '%';
+  $('#k-me').style.width = (kMe / 120 * 100).toFixed(2) + '%';
+  setText('#p-n-me', String(sMe)); setText('#p-n-rv', String(120 - sMe));
+  setText('#k-n-me', String(kMe)); setText('#k-n-rv', String(120 - kMe));
+  if (hudCache.kl !== kMe) { hudCache.kl = kMe; $('#k-bar').setAttribute('aria-label', `בכנסת: ${CONTENT.blocs[me]} ${kMe}, ${CONTENT.blocs[rv]} ${120 - kMe}`); }
+  if (hudCache.pl !== sMe) { hudCache.pl = sMe; $('#p-bar').setAttribute('aria-label', `בדעת הקהל: ${CONTENT.blocs[me]} ${sMe}, ${CONTENT.blocs[rv]} ${120 - sMe}`); }
+  const chip = s => (g.majority === s ? '<span class="chip" style="background:var(--ink);color:var(--bg)">רוב בכנסת</span>' : '');
+  const lm = `<b style="color:light-dark(#0E7490,var(--me))">${CONTENT.blocs[me]} (אתם)</b>${chip(me)}`, lr = `<b style="color:light-dark(#C2410C,var(--rival))">${CONTENT.blocs[rv]}</b>${chip(rv)}`;
+  if (hudCache.lm !== lm) { hudCache.lm = lm; $('#m-l-me').innerHTML = lm; }
+  if (hudCache.lr !== lr) { hudCache.lr = lr; $('#m-l-rival').innerHTML = lr; }
+}
+
+function openOverlay(mode) {
+  ovMode = mode; overlay.hidden = false;
+  if (mode === 'intro') {
+    ovBox.innerHTML = `<h2>איך משחקים</h2>${HOW}<button id="ov-go">יאללה</button>`;
+    $('#ov-go').onclick = () => { introSeen = true; closeOverlay(); run(); };
+    $('#ov-go').focus();
+  } else if (mode === 'pause') {
+    ovBox.innerHTML = `<h2>המשחק מושהה</h2><p>החוק מחכה לכם.</p><button id="ov-go">המשך</button>`;
+    $('#ov-go').onclick = () => setPause(false); $('#ov-go').focus();
+  } else if (mode === 'election') {
+    const els = game.elections, e = els[els.length - 1], prev = els[els.length - 2] || e, me = game.playerSide, rv = other(me);
+    const mineOf = x => (me === 'A' ? x.seatsA : 120 - x.seatsA), sMe = mineOf(e), pMe = mineOf(prev);
+    const flipped = e.majority && prev.majority && e.majority !== prev.majority;
+    const res = !e.majority ? 'תיקו 60:60. אין רוב לאף גוש.' : e.majority === me ? 'יש לכם רוב! מחבט רחב בהרבה והגשה.' : 'יש להם רוב. המחבט שלהם רחב בהרבה.';
+    ovBox.innerHTML = `${flipped ? '<div class="flip">מהפך!</div>' : ''}<h2>בחירות!</h2>
+      <div class="ov-meter"><div class="meter knesset"><i id="ov-k" style="width:${(pMe / 120 * 100).toFixed(2)}%"></i><u class="m61"></u><b class="n me">${sMe}</b><b class="n rv">${120 - sMe}</b></div></div>
+      <p class="ov-blocs"><span>${CONTENT.blocs[me]} (אתם)</span><span>${CONTENT.blocs[rv]}</span></p><p><b>${res}</b></p>`;
+    requestAnimationFrame(() => requestAnimationFrame(() => { const k = $('#ov-k'); if (k) k.style.width = (sMe / 120 * 100).toFixed(2) + '%'; }));
+    Sound.election(); if (flipped) Sound.flip();
+    $('#live').textContent = `בחירות: ${CONTENT.blocs[me]} ${sMe}, ${CONTENT.blocs[rv]} ${120 - sMe}. ${res}`;
+  }
+}
+function closeOverlay() { ovMode = null; overlay.hidden = true; }
+function setPause(v) {
+  if (!game || game.phase === 'over' || ovMode === 'intro') return;
+  paused = v;
+  $('#btn-pause').textContent = v ? 'המשך' : 'השהיה';
+  if (v) openOverlay('pause'); else { closeOverlay(); last = performance.now(); }
+}
+$('#btn-pause').addEventListener('click', () => setPause(!paused));
+function soundBtn() { const b = $('#btn-sound'); b.innerHTML = Sound.on ? ICON_ON : ICON_OFF; b.setAttribute('aria-pressed', String(Sound.on)); b.setAttribute('aria-label', Sound.on ? 'צליל פועל' : 'צליל כבוי'); }
+$('#btn-sound').addEventListener('click', () => { Sound.set(!Sound.on); soundBtn(); });
+soundBtn();
+$('#btn-quit').addEventListener('click', () => { if (!game || game.phase === 'over') return; track('quit_early'); game.quit(); paused = false; cancelAnimationFrame(raf); finish(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !screens.game.hidden && !paused) setPause(true); });
+window.addEventListener('blur', () => { if (!screens.game.hidden && !paused && ovMode !== 'intro') setPause(true); });
+
+function pointerX(e) { const r = cv.getBoundingClientRect(); return (e.clientX - r.left) / r.width * CONFIG.W; }
+stage.addEventListener('pointerdown', e => { input.pointerX = pointerX(e); });
+stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons || e.pointerType === 'touch') input.pointerX = pointerX(e); });
+window.addEventListener('keydown', e => {
+  if (screens.game.hidden) return;
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { keys.r = true; input.pointerX = null; e.preventDefault(); }
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { keys.l = true; input.pointerX = null; e.preventDefault(); }
+  if (e.key === ' ' && ovMode !== 'intro') { setPause(!paused); e.preventDefault(); }
+});
+window.addEventListener('keyup', e => {
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.r = false;
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.l = false;
+});
+
+function debugInfo() {
+  dbg.hidden = false;
+  const g = game, a = g.ai[other(g.playerSide)];
+  dbg.textContent = `fps ${fps.toFixed(0)}\nseatsA ${g.seatsA.toFixed(2)}  maj ${g.majority || '-'}\nshareA ${(g.laws.filter(l => l.version === 'A').length / g.laws.length).toFixed(2)}\nball ${Math.hypot(g.ball.vx, g.ball.vy).toFixed(0)} u/s  base ${g.ball.base.toFixed(0)}\nAI err x${a.scale.toFixed(2)}  sigma ${(g.C.aiError * a.scale).toFixed(1)}\nhits ${g.hits}  rallies ${g.rallies}`;
+}
+
+// ----- end screen -----
+const times = n => (n === 1 ? 'פעם אחת' : n === 2 ? 'פעמיים' : `${n} פעמים`);
+const SHARE_URL = 'https://erelsgl.github.io/pingpong';
+function shareUrl() {
+  if (SHARE_URL) return SHARE_URL;
+  return /^https?:$/.test(location.protocol) ? location.origin + location.pathname : 'https://huka.co.il/';
+}
+function finish() {
+  closeOverlay(); dbg.hidden = true;
+  const s = computeStats(game), me = game.playerSide, rv = other(me), secs = Math.round(s.T);
+  $('#e-kicker').textContent = game.quitEarly ? `יצאתם אחרי ${secs} שניות` : 'שלוש קדנציות, 60 שניות';
+  $('#e-big').textContent = `ב-${secs} שניות הכללים השתנו ${times(s.total)}`;
+  $('#e-sub').textContent = s.total ? `${s.most.name}: ${times(s.most.changes)}. בממוצע כל גרסה שרדה ${s.avgLife.toFixed(1)} שניות.` : 'אף חוק לא השתנה. כנראה לא נגעתם בכדור.';
+  const laws = n => (n === 1 ? 'חוק אחד' : `${n} חוקים`);
+  const pm = s.passed[me].length, pr = s.passed[rv].length;
+  const tally = `${pm ? `העברתם ${laws(pm)}` : 'לא העברתם אף חוק'}, ${pr ? `והם העבירו ${laws(pr)}` : 'והם לא העבירו אף חוק'}`;
+
+  // personal best = most law changes in one game
+  const best = +store.get('ppl-best') || 0, isBest = s.total > best && s.total > 0;
+  if (isBest) store.set('ppl-best', String(s.total));
+  $('#e-me').innerHTML = `החוקים היו לפי עמדתכם <b>${Math.round(s.myShare * 100)}%</b> מהזמן. בסוף המשחק ${tally}. והחוק עדיין לא יציב.`
+    + (isBest ? ` <span class="newbest">שיא אישי חדש</span>` : best ? ` <span class="muted">השיא שלכם: ${best} שינויים.</span>` : '');
+
+  const tiles = [
+    [String(s.total), 'שינויי חקיקה'],
+    [`${s.avgLife.toFixed(1)} שנ׳`, 'אורך חיים ממוצע של גרסה'],
+    [`${Math.round(s.myShare * 100)}%`, 'מהזמן החוקים היו לפי עמדתכם'],
+    [`${s.longest.d.toFixed(1)} שנ׳`, `השקט הארוך ביותר (${s.longest.law})`],
+    [`${pm} · ${pr}`, 'חוקים שהעברתם · שהם העבירו'],
+    [s.switches ? times(s.switches) : 'אף פעם', 'השלטון התחלף']
+  ];
+  $('#e-tiles').innerHTML = tiles.map(([v, l]) => `<div class="tile"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+
+  const chg = n => (n === 0 ? 'בלי שינויים' : n === 1 ? 'שינוי אחד' : `${n} שינויים`);
+  const marks = game.elections.filter(e => e.t > 0 && e.t < s.T).map(e => `<s style="inset-inline-start:${(e.t / s.T * 100).toFixed(2)}%"></s>`).join('');
+  const strip = segs => segs.map(x => `<i style="width:${(x.d / s.T * 100).toFixed(3)}%;background:${x.side === me ? COL.me : COL.rival}"></i>`).join('');
+  $('#e-bars').innerHTML = `<h2>ברקוד היציבות</h2>`
+    + s.rows.map(r => `<div class="bar"><div class="n"><span>${esc(r.name)}</span><span class="muted">${chg(r.changes)}</span></div><div class="strip" role="img" aria-label="${esc(r.name)}: ${chg(r.changes)}">${strip(r.segs)}${marks}</div></div>`).join('')
+    + `<div class="bar"><div class="n"><b>ככה זה נראה עם חוקה יציבה</b></div><div class="strip"><i style="width:100%;background:${COL.gold}"></i></div></div>`
+    + `<div class="legend"><span style="--c:${COL.me}">${CONTENT.blocs[me]} (אתם)</span><span style="--c:${COL.rival}">${CONTENT.blocs[rv]}</span><span style="--c:${COL.gold}">הסכמה רחבה</span></div>`
+    + `<p class="small muted" style="margin:0">הזמן זורם מימין לשמאל. קו אנכי = בחירות.</p>`;
+
+  $('#e-cta').href = 'https://huka.co.il/?utm_source=pingpong&utm_medium=game&utm_campaign=game_v1';
+
+  // share text from this game's result
+  const url = shareUrl();
+  const text = s.total
+    ? `שיחקתי פינג-פונג חקיקה: ${s.most.name} התהפך אצלי ${times(s.most.changes)} ב-${secs} שניות. תצליחו לייצב אותו?`
+    : 'שיחקתי פינג-פונג חקיקה. כמה זמן החוק שלכם ישרוד?';
+  $('#sh-wa').href = 'https://wa.me/?text=' + encodeURIComponent(`${text} ${url}`);
+  $('#sh-tg').href = 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text);
+  $('#sh-x').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(url);
+  $('#sh-text').value = `${text} ${url}`; $('#sh-text').hidden = true;
+  $('#sh-copy').textContent = 'העתקה';
+  $('#sh-native').hidden = !navigator.share;
+
+  Sound.end(); track('finish');
+  $('#live').textContent = $('#e-big').textContent;
+  show('end');
+}
+$('#e-replay').addEventListener('click', () => { track('replay'); startGame(lastSide); });
+$('#e-switch').addEventListener('click', () => { track('replay'); startGame(other(lastSide)); });
+$('#e-cta').addEventListener('click', () => track('cta_click'));
+for (const id of ['#sh-wa', '#sh-tg', '#sh-x']) $(id).addEventListener('click', () => track('share'));
+$('#sh-copy').addEventListener('click', async () => {
+  track('share');
+  const t = $('#sh-text').value;
+  try { await navigator.clipboard.writeText(t); $('#sh-copy').textContent = 'הועתק'; }
+  catch (_) { const i = $('#sh-text'); i.hidden = false; i.focus(); i.select(); $('#sh-copy').textContent = 'סמנו והעתיקו'; }
+});
+$('#sh-native').addEventListener('click', async () => {
+  track('share');
+  try { await navigator.share({ title: 'פינג-פונג חקיקה', text: $('#sh-text').value }); } catch (_) {}
+});
+
+// ----- info sheet: how to play / the laws / about -----
+const HOW = `<ol><li>גררו את המחבט שלכם בתחתית המגרש, או השתמשו בחיצים במקלדת.</li><li>כל מכה מחוקקת מחדש את החוק שעל השולחן, לפי העמדה של הגוש שלכם.</li><li>כשהיריב מפספס, החוק נשאר בגרסה שלכם ונכנס לרשימת החוקים שהעברתם.</li><li>דעת הקהל זזה כל הזמן, וכל חקיקה מרגיזה חלק מהציבור. כל 20 שניות יש בחירות, ודעת הקהל הופכת למנדטים בכנסת.</li><li>מי שיש לו רוב בכנסת מקבל מחבט רחב בהרבה ומגיש.</li></ol>`;
+function sheetHtml(kind) {
+  if (kind === 'how') return { title: 'איך משחקים', body: HOW };
+  if (kind === 'about') return { title: 'על המשחק', body: `<p>פינג-פונג חקיקה הוא משחק קצר על מה שקורה כשכללי המשחק השלטוני נקבעים בחוק רגיל: כל רוב מזדמן יכול לשנות אותם, ואף צד לא נהנה מיציבות.</p><p>המשחק מתייחס לשני הגושים באותו אופן: אותה פיזיקה, אותו קושי ואותו מסך סיום. אפשר לשחק בכל צד.</p><p>בסוף המשחק יש הזמנה להצטרף ל<a href="https://huka.co.il/" target="_blank" rel="noopener">״אזרחים כותבים חוקה״</a>, תנועה שפועלת לחוקה לישראל.</p><p class="small muted">המשחק לא אוסף מידע אישי ולא משתמש בעוגיות. הוא שומר בדפדפן שלכם רק את השיא האישי ואת העדפת הצליל.</p>` };
+  const items = CONTENT.laws.map(l => `<div class="law-i"><h3>${esc(l.name)}</h3><p>${esc(l.about)}</p>
+    <div class="vers"><div class="a">${esc(CONTENT.blocs.A)}: ${esc(l.short.A)}</div><div class="b">${esc(CONTENT.blocs.B)}: ${esc(l.short.B)}</div></div>
+    ${l.src ? `<a href="${esc(l.src)}" target="_blank" rel="noopener">למקור</a>` : ''}${l.check ? `<p class="small muted">הפרטים בבדיקה משפטית.</p>` : ''}</div>`).join('');
+  return { title: 'מה החוקים האלה באמת?', body: `<p class="small muted">הנוסחים במשחק מקוצרים מאוד, ונכונים ל-${CONTENT.asOf}. כל נוסח כתוב כפי שתומכי אותו גוש היו מנסחים אותו.</p>${items}` };
+}
+let sheetReturn = null;
+function openSheet(kind) {
+  const { title, body } = sheetHtml(kind);
+  sheetReturn = document.activeElement;
+  $('#sheet-panel').innerHTML = `<header><h2 id="sheet-title">${title}</h2><button class="x" id="sheet-x">סגירה</button></header>${body}`;
+  $('#sheet').hidden = false; $('#sheet-x').focus();
+  $('#sheet-x').onclick = closeSheet;
+}
+function closeSheet() { $('#sheet').hidden = true; if (sheetReturn && sheetReturn.focus) sheetReturn.focus(); }
+document.addEventListener('click', e => { const b = e.target.closest('[data-sheet]'); if (b) openSheet(b.dataset.sheet); });
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+
+// ----- simulation -----
+function runSimUI(n) {
+  stopDemo(); show('sim');
+  const out = $('#sim-out'), chunk = 25, seed = 12345;
+  let done = 0, total = null;
+  const t0 = performance.now();
+  const merge = (a, b) => { if (!a) return b; for (const k of Object.keys(b)) { if (typeof b[k] === 'number') a[k] += b[k]; else if (Array.isArray(b[k])) b[k].forEach((v, i) => (a[k][i] += v)); else for (const kk of Object.keys(b[k])) a[k][kk] += b[k][kk]; } return a; };
+  (function next() {
+    const m = Math.min(chunk, n - done);
+    total = merge(total, simulate(m, seed + done * 104729));
+    done += m;
+    out.textContent = done < n ? `מריץ… ${done}/${n}` : simReport(total) + `\n\n(${((performance.now() - t0) / 1000).toFixed(1)} s)`;
+    if (done < n) setTimeout(next, 0); else console.log(out.textContent);
+  })();
+}
+$('#sim-back').addEventListener('click', startScreen);
+
+// ----- boot -----
+function startScreen() {
+  const best = +store.get('ppl-best') || 0;
+  $('#s-best').hidden = !best;
+  if (best) $('#s-best').textContent = `השיא שלכם: ${best} שינויי חקיקה במשחק אחד`;
+  show('start'); startDemo();
+}
+$('#dev').hidden = !(flags.has('dev') || debug || simN);
+renderSides();
+if (simN) runSimUI(simN); else startScreen();
+}
+</script>
+</body>
+</html>
